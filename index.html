@@ -1846,7 +1846,7 @@
               <div class="m-s">승부차기 · 야구 대결 · 4자리 방 번호 실시간 매치</div>
             </div>
           </div>
-          <span class="m-tag">4자리 방 · v3.3</span>
+          <span class="m-tag">4자리 방 · v3.4</span>
         </button>
       </div>
 
@@ -3336,7 +3336,7 @@
           }
           closeNetMatch(true);
           resetBtn();
-          setStatus(`방 #${code} 응답이 없습니다. 두 폰 모두 [v3.3]인지, 방장이 [🟢 실시간 대기 중!] 화면을 켜두고 있는지 확인해주세요!`, '#fb7185');
+          setStatus(`방 #${code} 응답이 없습니다. 두 폰 모두 [v3.4]인지, 방장이 [🟢 실시간 대기 중!] 화면을 켜두고 있는지 확인해주세요!`, '#fb7185');
         }
       }, preferredBrokerIdx === 0 ? 7500 : 8500);
 
@@ -7549,6 +7549,7 @@
       return (G.mode === 'baseball' || G.mode === 'homerun') && G.screen === 'playing' && !G.ceremony.active && !G.bb.hitFlight && (
         G.phase === 'bb_pitch_aim' ||
         G.phase === 'bb_pitch_timing' ||
+        (G.phase === 'bb_net_wait' && !isHumanBattingBB()) ||
         (G.phase === 'bb_flight' && !isHumanBattingBB())
       );
     }
@@ -8876,7 +8877,7 @@
         const pYBase = moundP.sy + (pitcherPov ? -strideP * moundP.s * 0.06 : strideP * moundP.s * 0.07);
 
         ctx.save();
-        ctx.globalAlpha = (pitcherPov && (G.phase === 'bb_pitch_aim' || G.phase === 'bb_pitch_timing')) ? 0.72 : 0.98;
+        ctx.globalAlpha = (pitcherPov && (G.phase === 'bb_pitch_aim' || G.phase === 'bb_pitch_timing' || G.phase === 'bb_net_wait')) ? 0.72 : 0.98;
         ctx.fillStyle = 'rgba(4, 6, 18, 0.45)';
         ctx.beginPath(); ctx.ellipse(moundP.sx, pYBase + 2, sc * (0.34 + strideP * 0.12), sc * 0.085, 0, 0, Math.PI * 2); ctx.fill();
 
