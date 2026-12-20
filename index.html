@@ -1846,7 +1846,7 @@
               <div class="m-s">승부차기 · 야구 대결 · 4자리 방 번호 실시간 매치</div>
             </div>
           </div>
-          <span class="m-tag">4자리 방 · v3.2</span>
+          <span class="m-tag">4자리 방 · v3.3</span>
         </button>
       </div>
 
@@ -3336,7 +3336,7 @@
           }
           closeNetMatch(true);
           resetBtn();
-          setStatus(`방 #${code} 응답이 없습니다. 두 폰 모두 [v3.2]인지, 방장이 [🟢 실시간 대기 중!] 화면을 켜두고 있는지 확인해주세요!`, '#fb7185');
+          setStatus(`방 #${code} 응답이 없습니다. 두 폰 모두 [v3.3]인지, 방장이 [🟢 실시간 대기 중!] 화면을 켜두고 있는지 확인해주세요!`, '#fb7185');
         }
       }, preferredBrokerIdx === 0 ? 7500 : 8500);
 
@@ -4491,6 +4491,8 @@
             : (G.mode === 'friend' && G.friendRole === 'host'
               ? `🤝 코드 생성 (${G.round}/5) · 조준 후 타이밍 킥!`
               : '🎯 1단계: 골대 방향 조준 → 2단계: 타이밍 킥!')));
+      if (elGoalBox) elGoalBox.style.display = 'none';
+      if (elBtnSuperDive) elBtnSuperDive.style.display = 'none';
       elTimingWrap.style.display = 'none';
       elAimCourseBar.style.display = 'grid';
       syncAimCourseUI();
@@ -4678,7 +4680,8 @@
 
       const isFk = G.mode === 'freekick';
       const isFire = !isFk && G.fireArmed && G.fever >= 100;
-      const isPanenka = !isFk && G.panenkaArmed && !isFire;
+      const isKnuckle = !isFk && G.pkSkillArmed && !G.pkSkillUsed && !isFire;
+      const isPanenka = !isFk && G.panenkaArmed && !isFire && !isKnuckle;
 
       // Timing grade & accuracy degradation (in Freekick, PERFECT faithfully matches preview arc over the wall!)
       let grade = 'PERFECT', gradeCol = '#00ff87', scatterX = 0, scatterY = 0, powerMult = 1.15;
@@ -4899,15 +4902,7 @@
       G.ceremony.t = 0;
       G.ceremony.siuuuLanded = false;
       document.querySelectorAll('.cerm-btn').forEach(b => b.classList.toggle('active', b.dataset.cmove === move));
-      // Save winner/host's chosen signature ceremony move into the 4-digit room so the friend sees it when losing!
-      if (!G.ceremony.spectator && G.ceremony.saveMoveRoom) {
-        const rooms = loadRoomMap();
-        const cur = rooms[G.ceremony.saveMoveRoom];
-        if (cur) {
-          cur.ceremonyMove = move;
-          saveRoomData(G.ceremony.saveMoveRoom, cur);
-        }
-      }
+      // Real-time friend ceremony move sync (no legacy localStorage room map needed)
       SFX.ceremony(move);
       spawnConfetti(32);
       if (move === 'shhh') {
@@ -10445,7 +10440,7 @@
               // Rosin / chalk dust cloud & leather impact sparks right at the catcher's mitt!
               spawnParticles(mittTargetX, mittTargetY, mittTargetZ - 0.08, '#fde68a', 9, 2.8, 'spark');
               spawnParticles(mittTargetX, mittTargetY, mittTargetZ - 0.06, '#e2e8f0', 10, 1.9, 'dot');
-              if (pitcherPov) cam.shake = Math.max(cam.shake, 0.09);
+              if (isPitcherPovBB()) cam.shake = Math.max(cam.shake, 0.09);
             }
           }
           if (!b.swingDustDone && (b.swung || b.batAction === 'swing') && b.swingAnim > 0.22) {
