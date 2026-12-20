@@ -1846,7 +1846,7 @@
               <div class="m-s">승부차기 · 야구 대결 · 4자리 방 번호 실시간 매치</div>
             </div>
           </div>
-          <span class="m-tag">4자리 방 · v3.0</span>
+          <span class="m-tag">4자리 방 · v3.2</span>
         </button>
       </div>
 
@@ -3048,9 +3048,15 @@
       if (errEl) errEl.style.display = 'none';
       const joinBtn = document.getElementById('btn-join-code');
       if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = '방 입장'; }
+      // 방장·도전자 모두 즉시 로비를 닫고 경기 화면으로 전환 (오디오 차단 등으로 로비에 갇히는 현상 방지)
+      try {
+        if (typeof elLobby !== 'undefined' && elLobby) elLobby.style.display = 'none';
+        if (typeof elResult !== 'undefined' && elResult) elResult.style.display = 'none';
+        if (typeof elHud !== 'undefined' && elHud) elHud.style.display = 'flex';
+      } catch (e) {}
       updateNetPingBadge(NET.pingMs);
       startNetPingLoop();
-      SFX.whistle(false);
+      try { SFX.whistle(false); } catch (e) {}
       if (sport === 'bb') {
         G.mode = 'baseball';
         G.bbOpp = 'ai';
@@ -3062,7 +3068,9 @@
         const lblAi = document.getElementById('lbl-ai');
         if (lblAi) lblAi.textContent = NET.oppNick || '친구';
       }
-      showCaster(`🤝 방 #${NET.roomCode} 실시간 1:1 매칭 완료! (${NET.role === 'host' ? '선공' : '후공'})`, '#00ff87', 2600);
+      try {
+        showCaster(`🤝 방 #${NET.roomCode} 실시간 1:1 매칭 완료! (${NET.role === 'host' ? '선공' : '후공'})`, '#00ff87', 2600);
+      } catch (e) {}
     }
 
     function handleIncomingNetMessage(msg) {
@@ -3227,10 +3235,24 @@
 
       client.on('message', (topic, buf) => {
         if (NET.client !== client || topic !== NET.topic) return;
+        let parsed = null;
         try {
-          const str = typeof buf === 'string' ? buf : buf.toString();
-          handleIncomingNetMessage(JSON.parse(str));
-        } catch (e) {}
+          let str = '';
+          if (typeof buf === 'string') {
+            str = buf;
+          } else if (typeof TextDecoder !== 'undefined' && (buf instanceof Uint8Array || ArrayBuffer.isView(buf))) {
+            str = new TextDecoder('utf-8').decode(buf);
+          } else if (buf && typeof buf.toString === 'function') {
+            str = buf.toString('utf8');
+          }
+          parsed = JSON.parse(str);
+        } catch (e) { return; }
+        try {
+          handleIncomingNetMessage(parsed);
+        } catch (err) {
+          const stEl = document.getElementById('friend-room-status');
+          if (stEl) { stEl.textContent = '⚠️ 매칭 처리 오류: ' + (err && err.message ? err.message : '알 수 없음'); stEl.style.color = '#fb7185'; }
+        }
       });
 
       client.on('offline', () => {
@@ -3307,11 +3329,16 @@
 
       NET.joinTimeout = setTimeout(() => {
         if (!NET.active) {
+          if (preferredBrokerIdx + 1 < NET_BROKERS.length) {
+            setStatus(`🔄 백업 중계 서버(${NET_BROKERS[preferredBrokerIdx + 1].name})에서 방 #${code} 찾는 중...`, '#fbbf24');
+            joinGuestNetRoom(code, preferredBrokerIdx + 1);
+            return;
+          }
           closeNetMatch(true);
           resetBtn();
-          setStatus(`방 #${code} 응답이 없습니다. 방장이 [🟢 실시간 대기 중!] 화면을 열어두고 있는지 확인 후 다시 눌러주세요!`, '#fb7185');
+          setStatus(`방 #${code} 응답이 없습니다. 두 폰 모두 [v3.2]인지, 방장이 [🟢 실시간 대기 중!] 화면을 켜두고 있는지 확인해주세요!`, '#fb7185');
         }
-      }, 15000);
+      }, preferredBrokerIdx === 0 ? 7500 : 8500);
 
       connectMqttBroker(
         code, 'guest', 'pk', preferredBrokerIdx,
@@ -4459,9 +4486,11 @@
         ? (G.versusTurn === 1 ? '🔵 1P 슈팅 차례 · 방향 조준 후 타이밍 킥!' : '🔴 2P 슈팅 차례 · 방향 조준 후 타이밍 킥!')
         : (G.mode === 'arcade'
           ? '🎯 타겟을 조준하고 타이밍 킥!'
-          : (G.mode === 'friend' && G.friendRole === 'host'
-            ? `🤝 코드 생성 (${G.round}/5) · 조준 후 타이밍 킥!`
-            : '🎯 1단계: 골대 방향 조준 → 2단계: 타이밍 킥!'));
+          : (G.mode === 'friend' && NET.active
+            ? `⚽ 실시간 1:1 내 공격 (${G.round}R) · 조준 후 타이밍 킥!`
+            : (G.mode === 'friend' && G.friendRole === 'host'
+              ? `🤝 코드 생성 (${G.round}/5) · 조준 후 타이밍 킥!`
+              : '🎯 1단계: 골대 방향 조준 → 2단계: 타이밍 킥!')));
       elTimingWrap.style.display = 'none';
       elAimCourseBar.style.display = 'grid';
       syncAimCourseUI();
@@ -4801,7 +4830,7 @@
     }
 
     function startMatch(friendOpponent = null) {
-      SFX.whistle(false);
+      try { SFX.whistle(false); } catch (e) {}
       G.screen = 'playing'; G.round = 1; G.scoreP = 0; G.scoreAI = 0; G.versusTurn = 1;
       G.histP = []; G.histAI = []; G.arcScore = 0; G.arcCombo = 1; G.arcLives = 3;
       G.fkGoals = 0; G.fkLevel = 1; G.fkMaxCombo = 1; G.fkCurve = 0; G.mannequins = []; G.goalBoards = []; G.turfMarks = [];
@@ -10998,12 +11027,12 @@
       try {
         if (location.protocol === 'http:' || location.protocol === 'https:') {
           const u = new URL(location.href);
-          u.search = `?room=${encodeURIComponent(code)}&sp=${sp}`;
+          u.search = `?room=${encodeURIComponent(code)}&sp=${sp}&bk=${NET.brokerIdx || 0}`;
           u.hash = '';
           return u.toString();
         }
       } catch (e) {}
-      return `https://kbg120725-design.github.io/freestyle-pk/?room=${code}&sp=${sp}`;
+      return `https://kbg120725-design.github.io/freestyle-pk/?room=${code}&sp=${sp}&bk=${NET.brokerIdx || 0}`;
     }
 
     function copyTextSafe(text, onDone) {
@@ -11482,7 +11511,8 @@
         }
         const inp = document.getElementById('friend-code-input');
         if (inp) inp.value = room;
-        setTimeout(() => joinGuestNetRoom(room), 450);
+        const bk = parseInt(params.get('bk') || '0', 10) || 0;
+        setTimeout(() => joinGuestNetRoom(room, bk), 450);
       } catch (e) {}
     }
 
